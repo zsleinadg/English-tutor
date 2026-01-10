@@ -3,40 +3,44 @@ import { NextResponse } from "next/server";
 export async function POST(req: Request) {
   try {
     const { history, message } = await req.json();
-    const apiKey = process.env.GOOGLE_API_KEY;
+    const apiKey = process.env.GROQ_API_KEY;
 
-    if (!apiKey) return NextResponse.json({ error: "API Key missing" }, { status: 500 });
+    if (!apiKey) {
+      return NextResponse.json({ error: "Chave da Groq não configurada" }, { status: 500 });
+    }
 
-    const MODEL_NAME = "gemini-2.5-flash-lite"; 
-
-    const contents = [
-      {
-        role: "user",
-        parts: [{ text: "System: You are an English Tutor. Use **bold** for corrections and *italics* for grammar rules. Format: **CORRECTION:**, **EXPLANATION:**, **BETTER WAY:**. Respond in English." }]
-      },
-      {
-        role: "model",
-        parts: [{ text: "Understood. I will help you practice English with clear formatting." }]
-      },
-      ...history.map((m: any) => ({
-        role: m.role === "user" ? "user" : "model",
-        parts: [{ text: m.parts[0].text }]
-      })),
-      { role: "user", parts: [{ text: message }] }
-    ];
-
-    const url = `https://generativelanguage.googleapis.com/v1/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
-
-    const response = await fetch(url, {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents, generationConfig: { temperature: 0.7 } }),
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile", // Modelo potente e gratuito
+        messages: [
+          {
+            role: "system",
+            content: "You are an English Tutor. Use **bold** for corrections and *italics* for grammar rules. Format: **CORRECTION:**, **EXPLANATION:**, **BETTER WAY:**. Respond in English."
+          },
+          // Converte o histórico do formato Gemini para o formato OpenAI/Groq
+          ...history.map((m: any) => ({
+            role: m.role === "user" ? "user" : "assistant",
+            content: m.parts[0].text
+          })),
+          { role: "user", content: message }
+        ],
+        temperature: 0.7,
+      }),
     });
 
     const data = await response.json();
-    if (!response.ok) return NextResponse.json({ error: data.error?.message }, { status: response.status });
 
-    return NextResponse.json({ response: data.candidates[0].content.parts[0].text });
+    if (!response.ok) {
+      return NextResponse.json({ error: data.error?.message || "Erro na Groq" }, { status: response.status });
+    }
+
+    // Retorna no formato que seu frontend já entende (data.response)
+    return NextResponse.json({ response: data.choices[0].message.content });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
