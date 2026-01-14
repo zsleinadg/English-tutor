@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     1.  If the user makes a mistake, use this format with double line breaks:
         **CORRECTION:** [correct sentence]
         **EXPLANATION:** [simple grammar rule]
-        **CORRECTION:** [natural/casual alternative]
+        **BETTER WAY:** [natural/casual alternative]
     
     2.  ALWAYS end your response eith an open-ended question to keep the conversation going.
 
